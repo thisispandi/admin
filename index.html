@@ -1,0 +1,332 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+header {
+    background: #1e3a8a;
+    color: white;
+    padding: 22px;
+    text-align: center;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 30px auto;
+    padding: 15px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.card {
+    background: white;
+    padding: 22px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px #ddd;
+}
+
+.card h3 {
+    color: #64748b;
+    margin: 0;
+}
+
+.card p {
+    font-size: 28px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
+
+.search {
+    margin: 25px 0 15px;
+    width: 100%;
+    max-width: 350px;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+.table-container {
+    overflow-x: auto;
+    background: white;
+    border-radius: 10px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 850px;
+}
+
+th, td {
+    padding: 14px;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+th {
+    background: #1e3a8a;
+    color: white;
+}
+
+tr:hover {
+    background: #f8fafc;
+}
+
+.status {
+    color: #16a34a;
+    font-weight: bold;
+}
+
+.error {
+    color: red;
+    padding: 10px;
+}
+
+@media(max-width: 650px) {
+    .cards {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Admin Dashboard</h1>
+    <p>Student Login & Attendance Management</p>
+</header>
+
+<div class="container">
+
+    <div class="cards">
+        <div class="card">
+            <h3>Total Login Records</h3>
+            <p id="totalRecords">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Completed Logins</h3>
+            <p id="completedRecords">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Points</h3>
+            <p id="totalPoints">0</p>
+        </div>
+    </div>
+
+    <h2>Student Login Details</h2>
+
+    <input
+        type="text"
+        class="search"
+        id="search"
+        placeholder="Search by ID or Name..."
+        oninput="displayTable()"
+    >
+
+    <button onclick="loadData()">Refresh Data</button>
+
+    <p id="message"></p>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>S.No</th>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>In Time</th>
+                    <th>Out Time</th>
+                    <th>Duration</th>
+                    <th>Points</th>
+                </tr>
+            </thead>
+
+            <tbody id="tableData"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+
+const FIREBASE_URL =
+"https://myproject-ef434-default-rtdb.firebaseio.com/";
+
+let loginRecords = [];
+
+async function loadData() {
+
+    const message = document.getElementById("message");
+
+    message.innerText = "Loading data...";
+
+    try {
+
+        const response = await fetch(
+            FIREBASE_URL + "/login_details.json"
+        );
+
+        if (!response.ok) {
+            throw new Error("Firebase read failed");
+        }
+
+        const data = await response.json();
+
+        loginRecords = [];
+
+        if (data) {
+
+            Object.keys(data).forEach(key => {
+
+                if (data[key]) {
+
+                    loginRecords.push({
+                        firebaseKey: key,
+                        ...data[key]
+                    });
+
+                }
+
+            });
+
+        }
+
+        loginRecords.sort((a, b) =>
+            Number(a.s_no || 0) - Number(b.s_no || 0)
+        );
+
+        document.getElementById("totalRecords").innerText =
+            loginRecords.length;
+
+        document.getElementById("completedRecords").innerText =
+            loginRecords.filter(r => r.outtime).length;
+
+        document.getElementById("totalPoints").innerText =
+            loginRecords.reduce(
+                (sum, r) => sum + Number(r.points || 0), 0
+            );
+
+        message.innerText = "";
+
+        displayTable();
+
+    } catch(error) {
+
+        message.innerText = "Error: " + error.message;
+        message.className = "error";
+
+    }
+
+}
+
+function formatDate(value) {
+
+    if (!value) return "-";
+
+    const date = new Date(value);
+
+    return date.toLocaleString();
+
+}
+
+function displayTable() {
+
+    const tbody = document.getElementById("tableData");
+
+    const search = document.getElementById("search")
+        .value.toLowerCase().trim();
+
+    tbody.innerHTML = "";
+
+    const filtered = loginRecords.filter(r => {
+
+        return String(r.name || "").toLowerCase().includes(search) ||
+               String(r.id || "").toLowerCase().includes(search);
+
+    });
+
+    filtered.forEach(r => {
+
+        const tr = document.createElement("tr");
+
+        const values = [
+            r.s_no || "-",
+            r.id || "-",
+            r.name || "-",
+            formatDate(r.intime),
+            formatDate(r.outtime),
+            r.duration || "In progress",
+            r.points ?? 0
+        ];
+
+        values.forEach(value => {
+
+            const td = document.createElement("td");
+
+            td.textContent = value;
+
+            tr.appendChild(td);
+
+        });
+
+        tbody.appendChild(tr);
+
+    });
+
+    if (filtered.length === 0) {
+
+        const tr = document.createElement("tr");
+
+        const td = document.createElement("td");
+
+        td.colSpan = 7;
+
+        td.textContent = "No records found";
+
+        tr.appendChild(td);
+
+        tbody.appendChild(tr);
+
+    }
+
+}
+
+// Load records when admin page opens
+loadData();
+
+</script>
+
+</body>
+</html>
